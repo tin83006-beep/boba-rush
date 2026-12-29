@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>接珍珠大作戰</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#1f5c57;color:#fff8ea;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;display:flex;flex-direction:column;align-items:center;padding:12px}
+h1{font-size:1.6rem;margin-bottom:8px}
+#wrap{position:relative;width:min(100%,400px,calc((100vh - 110px)*2/3))}
+canvas{display:block;width:100%;background:#f6dfb8;border-radius:16px;touch-action:none}
+#panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#2b1a12d9;border-radius:16px;text-align:center;padding:20px;line-height:1.7}
+#panel[hidden]{display:none}
+button{font:inherit;font-weight:bold;font-size:1.1rem;padding:10px 32px;border:0;border-radius:99px;background:#ffb703;color:#2b1a12;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>接珍珠大作戰</h1>
+<div id="wrap">
+<canvas id="c" width="400" height="600"></canvas>
+<div id="panel">
+<p id="msg">移動杯子接住黑珍珠 +1<br>黃金珍珠 +5<br>接到冰塊扣一條命<br>漏接黑珍珠也會扣命<br><br>滑鼠／手指拖曳，或按 ← →</p>
+<button id="btn">開始遊戲</button>
+</div>
+</div>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),panel=document.getElementById('panel'),msg=document.getElementById('msg'),btn=document.getElementById('btn');
+let x=200,items=[],score=0,lives=3,playing=false,last=0,wait=0,keys={},best=0;
+try{best=+localStorage.getItem('pearlBest')||0}catch(e){}
+function start(){x=200;items=[];score=0;lives=3;wait=0;keys={};playing=true;panel.hidden=true;btn.blur();last=performance.now();requestAnimationFrame(loop)}
+function over(){
+  playing=false;best=Math.max(best,score);
+  try{localStorage.setItem('pearlBest',best)}catch(e){}
+  msg.innerHTML=`遊戲結束！<br>得分 ${score}<br>最高分 ${best}`;btn.textContent='再玩一次';panel.hidden=false;
+}
+function spawn(){
+  const r=Math.random();
+  items.push({x:25+Math.random()*350,y:-20,type:r<.08?'gold':r<.3?'ice':'pearl'});
+}
+function update(dt){
+  if(keys.ArrowLeft)x-=420*dt;
+  if(keys.ArrowRight)x+=420*dt;
+  x=Math.max(46,Math.min(354,x));
+  wait-=dt;
+  if(wait<=0){spawn();wait=Math.max(.35,.9-score*.008)}
+  const speed=170+Math.min(score*4,300);
+  items=items.filter(i=>{
+    const prev=i.y;i.y+=speed*dt;
+    if(prev<500&&i.y>=500&&Math.abs(i.x-x)<50){
+      if(i.type==='ice')lives--;else score+=i.type==='gold'?5:1;
+      return false;
+    }
+    if(i.y>620){if(i.type==='pearl')lives--;return false}
+    return true;
+  });
+}
+function draw(){
+  g.clearRect(0,0,400,600);
+  for(const i of items){
+    if(i.type==='ice'){
+      g.fillStyle='#bfe9ff';g.strokeStyle='#3a86b8';g.lineWidth=3;
+      g.fillRect(i.x-15,i.y-15,30,30);g.strokeRect(i.x-15,i.y-15,30,30);
+    }else{
+      g.fillStyle=i.type==='gold'?'#f59f00':'#2b1a12';
+      g.beginPath();g.arc(i.x,i.y,14,0,7);g.fill();
+      g.fillStyle='#fff9';g.beginPath();g.arc(i.x-5,i.y-5,4,0,7);g.fill();
+    }
+  }
+  g.fillStyle='#e63946';g.fillRect(x+8,450,10,60);
+  g.fillStyle='#c68b59';g.beginPath();g.moveTo(x-42,500);g.lineTo(x+42,500);g.lineTo(x+30,580);g.lineTo(x-30,580);g.fill();
+  g.fillStyle='#fff';g.fillRect(x-46,494,92,9);
+  g.fillStyle='#2b1a12';g.font='bold 24px sans-serif';
+  g.textAlign='left';g.fillText('分數 '+score,14,34);
+  g.textAlign='right';g.fillText('❤'.repeat(Math.max(0,lives)),386,34);
+}
+function loop(t){
+  const dt=Math.max(0,Math.min((t-last)/1000,.05));last=t;
+  update(dt);draw();
+  if(lives<=0)over();else requestAnimationFrame(loop);
+}
+function point(e){if(playing){const r=c.getBoundingClientRect();x=(e.clientX-r.left)*400/r.width}}
+c.addEventListener('pointermove',point);
+c.addEventListener('pointerdown',point);
+addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')){e.preventDefault();keys[e.key]=true}});
+addEventListener('keyup',e=>keys[e.key]=false);
+btn.onclick=start;
+draw();
+</script>
+</body>
+</html>
